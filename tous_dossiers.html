@@ -243,14 +243,14 @@ const FIELD_MAPS = {
   aero: {
     nom: "Entreprise", contact: "Interlocuteur", tel: "Telephone", email: null,
     statut: "Statut", commercial: "Commercial", objet: "LibelleOperation",
-    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: null,
+    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: "HeureRelance",
     notes: "Notes", valorisation: "Valorisation",
     statutsFermes: ["Sans suite","Chantier terminé"]
   },
   materiel: {
     nom: "Entreprise", contact: "Interlocuteur", tel: "Telephone", email: null,
     statut: "Statut", commercial: "Commercial", objet: "LibelleOperation",
-    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: null,
+    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: "HeureRelance",
     notes: "Notes", valorisation: "Valorisation",
     statutsFermes: ["sans suite","Commission payée"]
   },
@@ -264,21 +264,21 @@ const FIELD_MAPS = {
   tiers: {
     nom: "Entreprise", contact: "Interlocuteur", tel: "Telephone", email: "Email",
     statut: "Statut", commercial: "Commercial", objet: "Objet",
-    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: null,
+    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: "HeureRelance",
     notes: "Notes", valorisation: null,
     statutsFermes: ["Terminé"]
   },
   chantiers: {
     nom: "Entreprise", contact: "Interlocuteur", tel: "Telephone", email: null,
     statut: "StatutChantier", commercial: "Commercial", objet: "LibelleOperation",
-    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: null,
+    relance: "ProchaineRelance", creneau: "CreneauRelance", heure: "HeureRelance",
     notes: "Notes", valorisation: "Valorisation",
     statutsFermes: ["Soldé"]
   },
   fiches: {
     nom: "FicheTitre", contact: null, tel: null, email: null,
     statut: "Faite", commercial: null, objet: "Libellé",
-    relance: "Date prévue", creneau: "Créneau", heure: null,
+    relance: "Date prévue", creneau: "Créneau", heure: "HeureRelance",
     notes: null, valorisation: null,
     statutsFermes: [true]
   }
@@ -423,6 +423,15 @@ async function atUpdate(cfg, recordId, fields){
   return res.json();
 }
 
+/* Heure saisie librement (« 9h », « 9h30 », « 09:30 », « 14 h 05 ») → minutes depuis minuit.
+   Sans heure (ou illisible) : rangée en fin de créneau. */
+function heureEnMinutes(h){
+  const m = String(h||"").trim().match(/^(\d{1,2})\s*(?:[h:.]\s*(\d{1,2})?)?\s*$/i);
+  if(!m) return 24*60 + 1;
+  const hh = +m[1], mm = +(m[2]||0);
+  if(hh > 23 || mm > 59) return 24*60 + 1;
+  return hh*60 + mm;
+}
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 function normFr(s){ return (s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(); }
 
@@ -528,7 +537,7 @@ function renderAujourdhui(){
     }
     CRENEAUX.forEach(c => {
       const items = today_items.filter(it => it.creneau === c);
-      items.sort((a,b) => (a.heure||"").localeCompare(b.heure||"") || a.nom.localeCompare(b.nom));
+      items.sort((a,b) => heureEnMinutes(a.heure) - heureEnMinutes(b.heure) || a.nom.localeCompare(b.nom));
       if(items.length) groupes.push({ titre: c, icon: CRENEAU_STYLE[c].icon, color: CRENEAU_STYLE[c].color, items });
     });
     const sansCreneau = today_items.filter(it => !it.creneau);
